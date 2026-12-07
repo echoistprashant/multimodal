@@ -47,6 +47,15 @@ document.getElementById("btn-load-sample").addEventListener("click", () => {
   drawBoundingBoxes(SAMPLE_TOKENS);
 });
 
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 document.getElementById("btn-run-pipeline").addEventListener("click", async () => {
   const docId = document.getElementById("doc-id").value.trim() || "demo-invoice-001";
   const tenantId = document.getElementById("tenant-id").value.trim() || "default-tenant";
@@ -60,7 +69,7 @@ document.getElementById("btn-run-pipeline").addEventListener("click", async () =
 
   const res = await fetch(`/api/v1/documents/${encodeURIComponent(docId)}/process`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "X-Tenant-ID": tenantId },
     body: JSON.stringify({
       pages: [{ page_no: 1, tokens }],
       config: { tenant_id: tenantId, enable_rag_indexing: true }
@@ -68,10 +77,16 @@ document.getElementById("btn-run-pipeline").addEventListener("click", async () =
   });
   const data = await res.json();
   document.getElementById("pipeline-output").textContent = JSON.stringify(data, null, 2);
+  if (!res.ok) {
+    document.getElementById("pipeline-verdict").textContent = `ERROR ${res.status}`;
+    return;
+  }
   document.getElementById("pipeline-verdict").textContent =
-    `${data.doc_type.toUpperCase()} • ${data.approval_decision}`;
+    `${(data.doc_type || "unknown").toUpperCase()} • ${data.approval_decision || "done"}`;
 
-  const fieldsRes = await fetch(`/api/v1/documents/${encodeURIComponent(docId)}/fields`);
+  const fieldsRes = await fetch(`/api/v1/documents/${encodeURIComponent(docId)}/fields`, {
+    headers: { "X-Tenant-ID": tenantId }
+  });
   const fields = fieldsRes.ok ? await fieldsRes.json() : [];
   drawBoundingBoxes(tokens, fields);
   refreshReviews();
@@ -91,7 +106,10 @@ document.getElementById("btn-rag-query").addEventListener("click", async () => {
 });
 
 async function refreshReviews() {
-  const res = await fetch("/api/v1/reviews?task_status=pending");
+  const tenantId = document.getElementById("tenant-id").value.trim() || "default-tenant";
+  const res = await fetch("/api/v1/reviews?task_status=pending", {
+    headers: { "X-Tenant-ID": tenantId }
+  });
   const data = await res.json();
   const container = document.getElementById("reviews-list");
   if (!data.items || data.items.length === 0) {
@@ -100,24 +118,32 @@ async function refreshReviews() {
   }
   container.innerHTML = data.items
     .map(
-      (t) => `
+      (t) => {
+        const safeTaskId = escapeHtml(t.task_id);
+        return `
       <div class="review-item">
-        <div><strong>${t.field_path}</strong> (Doc: ${t.document_id})</div>
-        <div class="muted">Original: ${JSON.stringify(t.original_value)} • Reason: ${t.reason}</div>
+        <div><strong>${escapeHtml(t.field_path)}</strong> (Doc: ${escapeHtml(t.document_id)})</div>
+        <div class="muted">Original: ${escapeHtml(JSON.stringify(t.original_value))} • Reason: ${escapeHtml(t.reason)}</div>
         <div class="row">
-          <input id="corr-${t.task_id}" placeholder="Corrected value..." style="flex:1;" />
-          <button onclick="resolveTask('${t.task_id}')">Approve &amp; Resolve</button>
+          <input id="corr-${safeTaskId}" placeholder="Corrected value..." style="flex:1;" />
+          <button data-resolve-id="${safeTaskId}">Approve &amp; Resolve</button>
         </div>
-      </div>`
+      </div>`;
+      }
     )
     .join("");
+
+  container.querySelectorAll("button[data-resolve-id]").forEach((btn) => {
+    btn.addEventListener("click", () => window.resolveTask(btn.dataset.resolveId));
+  });
 }
 
 window.resolveTask = async function (taskId) {
+  const tenantId = document.getElementById("tenant-id").value.trim() || "default-tenant";
   const val = document.getElementById(`corr-${taskId}`).value;
-  await fetch(`/api/v1/reviews/${taskId}/resolve`, {
+  await fetch(`/api/v1/reviews/${encodeURIComponent(taskId)}/resolve`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "X-Tenant-ID": tenantId },
     body: JSON.stringify({ corrected_value: val, reviewer: "ui-operator" })
   });
   refreshReviews();

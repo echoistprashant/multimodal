@@ -54,11 +54,11 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    # Cross-Origin Resource Sharing
+    # Cross-Origin Resource Sharing (never combine wildcard origins with credentials)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
-        allow_credentials=True,
+        allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],
     )

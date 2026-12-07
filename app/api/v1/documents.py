@@ -137,13 +137,13 @@ async def delete_document(
             detail=f"Document {document_id} not found for tenant {x_tenant_id}",
         )
 
-    # Clean up storage payload
-    storage = get_storage_provider()
-    await storage.delete_object(doc.storage_key)
-
-    # Cascade delete in database
+    # Cascade delete in database first, then remove storage payload after commit succeeds
+    storage_key = doc.storage_key
     await repo.delete(document_id=document_id, tenant_id=x_tenant_id)
     await session.commit()
+
+    storage = get_storage_provider()
+    await storage.delete_object(storage_key)
 
 
 @router.get(

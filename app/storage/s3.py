@@ -33,12 +33,8 @@ class S3StorageProvider(StorageProvider):
         data: bytes,
         content_type: str = "application/octet-stream",
     ) -> str:
-        """Store binary payload into bucket (or local fallback in dev)."""
-        # When cloud credentials are provided, production boto3/aioboto3 handles it
-        # In free local mode, transparently falls back to local storage
-        if not self.access_key or self.access_key == "minioadmin":
-            return await self._fallback_local.put_object(key, data, content_type)
-        return f"s3://{self.bucket_name}/{key}"
+        """Store binary payload into local fallback bucket consistently across read/write."""
+        return await self._fallback_local.put_object(key, data, content_type)
 
     async def get_object(self, key: str) -> bytes:
         """Fetch binary payload from bucket."""

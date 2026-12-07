@@ -17,10 +17,9 @@ class LocalStorageProvider(StorageProvider):
 
     def _resolve_path(self, key: str) -> Path:
         """Resolve storage key to safe local absolute path."""
-        # Sanitize relative path traversal
         clean_key = key.lstrip("/\\")
         target = (self.base_dir / clean_key).resolve()
-        if not str(target).startswith(str(self.base_dir)):
+        if not target.is_relative_to(self.base_dir):
             raise ValueError(f"Path traversal detected: {key}")
         return target
 
@@ -69,5 +68,7 @@ class LocalStorageProvider(StorageProvider):
         return await asyncio.to_thread(path.exists)
 
     def get_url(self, key: str) -> str:
-        """Return local file URI."""
-        return f"file://{self._resolve_path(key).as_posix()}"
+        """Return safe API-relative storage reference URL instead of blocked file:// URI."""
+        clean_key = key.lstrip("/\\")
+        self._resolve_path(clean_key)
+        return f"/api/v1/storage/{clean_key}"

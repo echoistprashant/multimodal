@@ -70,8 +70,9 @@ class DocumentIngestService:
             )
             return IngestResult(document=existing_doc, is_duplicate=True)
 
-        # 4. Generate structured storage path
-        storage_key = f"tenants/{tenant_id}/docs/{sha256_hash[:12]}/{clean_filename}"
+        # 4. Generate structured storage path with sanitized tenant_id
+        safe_tenant = "".join(c if c.isalnum() or c in "-_" else "_" for c in tenant_id).strip("_") or "default-tenant"
+        storage_key = f"tenants/{safe_tenant}/docs/{sha256_hash[:12]}/{clean_filename}"
 
         # 5. Persist raw binary to storage provider (immutable)
         try:
