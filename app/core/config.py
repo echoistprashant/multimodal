@@ -52,8 +52,10 @@ class Settings(BaseSettings):
     # Multimodal & LLM Configuration
     EMBEDDING_MODEL: str = "BAAI/bge-m3"
     EMBEDDING_DIM: int = 1024
-    VLM_PROVIDER: Literal["gemini", "local", "mock"] = "gemini"
-    VLM_MODEL: str = "gemini-1.5-flash"
+    VLM_PROVIDER: Literal["nvidia", "gemini", "local", "mock"] = "nvidia"
+    VLM_MODEL: str = "nvidia/nemotron-3.5-super-vl-120b-a12b"
+    VLM_BASE_URL: str = "https://integrate.api.nvidia.com/v1"
+    NVIDIA_API_KEY: str = ""
     LLM_API_KEY: str = "mock-key"
 
     model_config = SettingsConfigDict(
