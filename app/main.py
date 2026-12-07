@@ -22,6 +22,7 @@ from app.api.v1.rag import router as rag_router
 from app.api.v1.reviews import router as reviews_router
 from app.api.v1.routing import router as routing_router
 from app.api.v1.schemas import router as schemas_router
+from app.api.v1.storage import router as storage_router
 from app.core.config import get_settings
 from app.core.logging import get_logger, setup_logging
 
@@ -76,6 +77,7 @@ def create_app() -> FastAPI:
     app.include_router(rag_router)
     app.include_router(metrics_router)
     app.include_router(process_router)
+    app.include_router(storage_router)
 
     static_dir = Path(__file__).resolve().parent / "static"
     if static_dir.exists():

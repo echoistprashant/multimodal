@@ -125,3 +125,20 @@ def test_ocr_mock_factory_and_frontend_xss_guard() -> None:
     js_src = js_path.read_text(encoding="utf-8")
     assert "escapeHtml(" in js_src
     assert "!res.ok" in js_src
+
+
+def test_storage_http_endpoint_and_tenant_guard() -> None:
+    """Verify /api/v1/storage serves tenant-owned objects and blocks cross-tenant access."""
+    provider = LocalStorageProvider()
+    key = "tenants/tenant-alpha/docs/sample.txt"
+    asyncio.run(provider.put_object(key, b"hello-mdis"))
+
+    try:
+        ok_res = client.get(f"/api/v1/storage/{key}", headers={"X-Tenant-ID": "tenant-alpha"})
+        assert ok_res.status_code == 200
+        assert ok_res.content == b"hello-mdis"
+
+        forbidden = client.get(f"/api/v1/storage/{key}", headers={"X-Tenant-ID": "tenant-beta"})
+        assert forbidden.status_code == 403
+    finally:
+        asyncio.run(provider.delete_object(key))
