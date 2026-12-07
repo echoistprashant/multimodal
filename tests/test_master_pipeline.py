@@ -43,8 +43,8 @@ def test_full_end_to_end_pipeline_invoice_to_rag() -> None:
     assert len(body["stage_traces"]) == 6
     assert body["routing_report"]["total_pages"] == 1
 
-    # Verify fields API populated
-    fields_res = client.get("/api/v1/documents/doc-master-1/fields")
+    # Verify fields API populated (scoped to tenant-e2e)
+    fields_res = client.get("/api/v1/documents/doc-master-1/fields", headers={"X-Tenant-ID": "tenant-e2e"})
     assert fields_res.status_code == 200
     assert len(fields_res.json()) >= 1
 

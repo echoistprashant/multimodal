@@ -38,7 +38,7 @@ def test_local_storage_lifecycle() -> None:
 
             # URL
             url = provider.get_url(key)
-            assert url.startswith("file://")
+            assert url.startswith("/api/v1/storage/")
 
             # Delete
             deleted = await provider.delete_object(key)
