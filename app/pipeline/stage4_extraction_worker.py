@@ -12,6 +12,7 @@ from app.classifier.hybrid_classifier import HybridDocumentClassifier
 from app.core.logging import get_logger
 from app.extraction.orchestrator import HybridExtractionOrchestrator
 from app.extraction.prompt_builder import ExtractionPromptBuilder
+from app.extraction.prompt_schema import ExtractionPromptContext
 from app.extraction.stitcher import MultiPageItemStitcher
 from app.routing.schema import RouteType
 from app.schemas.registry import SchemaRegistry
@@ -89,8 +90,11 @@ class Stage4ExtractionWorker:
                 prompt = ExtractionPromptBuilder.from_model(schema_cls, p_text)
             else:
                 prompt = ExtractionPromptBuilder().build_prompt(
-                    # Generic prompt fallback
-                    context=None  # Handled safely by builder
+                    ExtractionPromptContext(
+                        doc_type=doc_type,
+                        document_text=p_text,
+                        json_schema={"type": "object", "additionalProperties": True},
+                    )
                 )
 
             res = await self.orchestrator.extract_document(

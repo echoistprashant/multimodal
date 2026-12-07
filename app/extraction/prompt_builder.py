@@ -5,9 +5,11 @@ system instructions, and in-context few-shot demonstration exemplars.
 """
 
 import json
+import re
 from typing import Type
 from pydantic import BaseModel
 
+from app.extraction.prompt_safety import SYSTEM_INJECTION_DEFENSE_DIRECTIVE
 from app.extraction.prompt_schema import ExtractionPromptContext, FormattedExtractionPrompt
 from app.schemas.guidance_generator import format_guidance_for_prompt, generate_schema_guidance
 
@@ -27,6 +29,7 @@ class ExtractionPromptBuilder:
 
         system_parts = [
             self.DEFAULT_SYSTEM_ROLE,
+            f"\n{SYSTEM_INJECTION_DEFENSE_DIRECTIVE}",
             "\n### Target Output JSON Schema:",
             f"```json\n{schema_json_str}\n```",
         ]
@@ -51,10 +54,18 @@ class ExtractionPromptBuilder:
             for idx, ex in enumerate(context.few_shot_examples, 1):
                 user_parts.append(f"Example {idx}:\nDocument:\n{ex.get('input', '')}\nOutput:\n{json.dumps(ex.get('output', {}), indent=2)}")
 
+        # Escape any embedded closing delimiter tags inside untrusted document text
+        safe_doc_text = re.sub(
+            r"</\s*document_content\s*>",
+            "&lt;/document_content&gt;",
+            context.document_text.replace("\x00", ""),
+            flags=re.I,
+        )
+
         user_parts.append(
             f"### Document Text to Extract ({context.doc_type.upper()}):\n"
-            f"<document_content>\n{context.document_text}\n</document_content>\n\n"
-            f"Extract all fields for document type '{context.doc_type}' as valid JSON:"
+            f"<document_content>\n{safe_doc_text}\n</document_content>\n\n"
+            f"Extract all schema fields for document type '{context.doc_type}' as valid JSON:"
         )
 
         user_prompt = "\n\n".join(user_parts)

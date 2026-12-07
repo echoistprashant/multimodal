@@ -10,7 +10,7 @@ from app.ocr.tesseract import TesseractOCREngine
 
 def get_ocr_engine(engine_name: str = "tesseract") -> OCREngine:
     """Factory creating OCR engine by name identifier."""
-    if engine_name.lower() in ("paddleocr", "doctr"):
+    if engine_name.lower() in ("paddleocr", "doctr", "mock"):
         return DeepOCREngine(engine_name=engine_name)
     return TesseractOCREngine()
 

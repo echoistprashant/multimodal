@@ -28,7 +28,10 @@ class MultiPageItemStitcher:
         if len(page_payloads) == 1:
             sanitized = sanitize_extraction_payload(page_payloads[0])
             if target_schema_cls:
-                return target_schema_cls.model_validate(sanitized).model_dump(mode="json")
+                try:
+                    return target_schema_cls.model_validate(sanitized).model_dump(mode="json")
+                except Exception as err:
+                    logger.warning(f"Single-page payload validation warning: {err}")
             return sanitized
 
         consolidated: Dict[str, Any] = {}
@@ -43,33 +46,35 @@ class MultiPageItemStitcher:
                 if val is not None and (key not in consolidated or consolidated[key] is None):
                     consolidated[key] = val
 
-        # 2. Accumulate line items across pages
+        # 2. Accumulate line items across pages, deduplicating only adjacent page-boundary repeats
+        deduped_items: List[Dict[str, Any]] = []
+        last_page_tail_keys: set[tuple] = set()
+
         for p in page_payloads:
             items = p.get("line_items") or p.get("items") or []
+            current_page_keys: set[tuple] = set()
             if isinstance(items, list):
-                for item in items:
+                for idx, item in enumerate(items):
                     if isinstance(item, dict) and item.get("description"):
-                        all_line_items.append(item)
-
-        # 3. Deduplicate exact duplicate items across page boundaries
-        deduped_items: List[Dict[str, Any]] = []
-        seen_keys = set()
-        for item in all_line_items:
-            key = (str(item.get("description")).strip().lower(), item.get("amount"))
-            if key not in seen_keys:
-                seen_keys.add(key)
-                deduped_items.append(item)
+                        key = (str(item.get("description")).strip().lower(), item.get("amount"))
+                        current_page_keys.add(key)
+                        # Skip only if the very first item on a new page repeats the previous page's boundary item
+                        if idx == 0 and key in last_page_tail_keys:
+                            continue
+                        deduped_items.append(item)
+            last_page_tail_keys = current_page_keys
 
         if "items" in consolidated or any("items" in p for p in page_payloads):
             consolidated["items"] = deduped_items
         else:
             consolidated["line_items"] = deduped_items
 
-        # 4. Resolve financial totals from the last page containing totals
-        for p in reversed(page_payloads):
-            for total_key in ["total_amount", "total_billed_amount", "subtotal", "tax_amount"]:
+        # 4. Resolve financial totals from the LAST page containing each total (stop once found)
+        for total_key in ["total_amount", "total_billed_amount", "subtotal", "tax_amount"]:
+            for p in reversed(page_payloads):
                 if p.get(total_key) is not None:
                     consolidated[total_key] = p[total_key]
+                    break
 
         sanitized_final = sanitize_extraction_payload(consolidated)
 
