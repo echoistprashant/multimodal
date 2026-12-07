@@ -30,14 +30,14 @@ function drawBoundingBoxes(tokens, groundedFields = []) {
     ctx.fillText(tok.text, x0 * w + 3, y0 * h + 13);
   });
 
-  // Highlight grounded fields in Coral accent or muted charcoal
+  // Highlight grounded fields in emerald green or red if ungrounded
   groundedFields.forEach((f) => {
     if (!f.bbox || f.bbox.length !== 4) return;
     const [x0, y0, x1, y1] = f.bbox;
-    ctx.strokeStyle = f.grounded ? "#c44d39" : "#7a6f67";
+    ctx.strokeStyle = f.grounded ? "#16a34a" : "#dc2626";
     ctx.lineWidth = 2.5;
     ctx.strokeRect(x0 * w, y0 * h, (x1 - x0) * w, (y1 - y0) * h);
-    ctx.fillStyle = f.grounded ? "rgba(196, 77, 57, 0.14)" : "rgba(122, 111, 103, 0.12)";
+    ctx.fillStyle = f.grounded ? "rgba(22, 163, 74, 0.12)" : "rgba(220, 38, 38, 0.12)";
     ctx.fillRect(x0 * w, y0 * h, (x1 - x0) * w, (y1 - y0) * h);
   });
 }
