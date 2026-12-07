@@ -3,238 +3,83 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MDIS — Multimodal Document Intelligence System</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <title>MDIS — Multimodal Document Intelligence Dashboard</title>
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
-  <div class="hero-backdrop">
-    <div class="container">
-      <!-- Top Pill Navigation -->
-      <div class="topbar-wrap">
-        <nav class="topbar" aria-label="Primary Navigation">
-          <div class="brand">
-            <div class="logo-mark" aria-hidden="true"></div>
-            <div class="brand-title">MDIS <span>— Multimodal Document Intelligence System</span></div>
-          </div>
-          <div class="topbar-actions">
-            <span id="system-status" class="status-pill">
-              <span class="status-dot" aria-hidden="true"></span>
-              <span id="system-status-text">Online · Phases 1–13</span>
-            </span>
-            <a href="/api/v1/docs" target="_blank" rel="noopener">
-              <button type="button" class="btn btn-secondary btn-sm">Swagger Docs</button>
-            </a>
-          </div>
-        </nav>
-      </div>
-
-      <!-- Compact Hero Strip -->
-      <header class="hero">
-        <p class="eyebrow">FREE-TIER · OPEN-SOURCE OCR · LAYOUT · GROUNDED EXTRACTION · HYBRID RAG</p>
-        <h1 class="hero-headline">Turn any document into <em>verified data.</em></h1>
-        <p class="hero-sub">
-          Cost-aware triage, recursive XY-Cut layout recovery, bounding-box provenance grounding, and hybrid multimodal RAG in one self-hosted pipeline.
-        </p>
-        <div class="metric-strip" aria-label="Live System Metrics">
-          <span class="metric-item"><strong id="m-docs">0</strong> documents processed</span>
-          <span class="metric-sep">·</span>
-          <span class="metric-item"><strong id="m-acc">100.0%</strong> extraction accuracy</span>
-          <span class="metric-sep">·</span>
-          <span class="metric-item"><strong id="m-ground">0.0%</strong> grounding score</span>
-          <span class="metric-sep">·</span>
-          <span class="metric-item"><strong id="m-latency">0.0 ms</strong> avg latency</span>
-        </div>
-      </header>
+  <header>
+    <div class="brand">
+      <h1>MDIS — Multimodal Document Intelligence System</h1>
+      <span>Free-Tier Open-Source OCR, Layout, Grounded Extraction &amp; Hybrid RAG</span>
     </div>
-  </div>
+    <div class="row">
+      <span id="system-status" class="badge">Checking API...</span>
+      <a href="/api/v1/docs" target="_blank"><button class="secondary">Swagger Docs</button></a>
+    </div>
+  </header>
 
-  <main class="container main-content">
-    <!-- SECTION 1: Pipeline Playground -->
-    <section class="playground-wrap" aria-labelledby="playground-heading">
-      <div class="panel">
-        <div class="panel-header">
-          <div class="panel-title-group">
-            <h2 id="playground-heading" class="panel-title">Pipeline Playground</h2>
-            <span class="mono-tag lime" id="pipeline-verdict">Ready</span>
-            <span class="mono-tag sky" id="grounding-indicator" hidden>Grounding 0%</span>
-          </div>
-          <div class="topbar-actions">
-            <span class="mono-tag" id="progress-chip" hidden>Extracting… 0/0 fields</span>
-            <button type="button" id="btn-run-pipeline" class="btn btn-primary">
-              Run Full 13-Phase Pipeline
-            </button>
-          </div>
+  <main>
+    <!-- Pipeline Playground -->
+    <section class="card full-width">
+      <h2>
+        <span>1. End-to-End Pipeline Playground (Triage → Layout → Extraction → Grounding → STP → RAG)</span>
+        <span class="pill" id="pipeline-verdict">Idle</span>
+      </h2>
+      <div class="row">
+        <div style="flex: 1; min-width: 220px;">
+          <label class="muted">Document ID</label>
+          <input id="doc-id" value="demo-invoice-001" />
         </div>
-
-        <!-- Horizontal 13-Step Pipeline Stepper -->
-        <div class="stepper-bar">
-          <div class="stepper-stages" id="stepper-stages">
-            <div class="step-node" data-stage="triage_routing"><span>1. Triage</span><span class="step-latency">--</span></div>
-            <div class="step-node" data-stage="layout_tables"><span>2. Layout</span><span class="step-latency">--</span></div>
-            <div class="step-node" data-stage="structured_extraction"><span>3. Extraction</span><span class="step-latency">--</span></div>
-            <div class="step-node" data-stage="grounding_provenance"><span>4. Grounding</span><span class="step-latency">--</span></div>
-            <div class="step-node" data-stage="validation_stp"><span>5. STP</span><span class="step-latency">--</span></div>
-            <div class="step-node" data-stage="rag_indexing"><span>6. RAG</span><span class="step-latency">--</span></div>
-          </div>
-          <div class="stepper-footer">
-            <button type="button" class="phases-toggle" id="btn-toggle-phases" aria-expanded="false">
-              + Show all 13 phases breakdown
-            </button>
-            <span class="mono-tag" id="routing-savings-tag">Routing: Native ($0.00)</span>
-          </div>
-          <div class="phases-drawer" id="phases-drawer">
-            <span class="phase-chip">P1 Scaffold</span>
-            <span class="phase-chip">P2 DB/pgvector</span>
-            <span class="phase-chip">P3 Upload API</span>
-            <span class="phase-chip">P4 Render/Coords</span>
-            <span class="phase-chip">P5 Preprocess/OCR</span>
-            <span class="phase-chip">P6 Triage/Route</span>
-            <span class="phase-chip">P7 XY-Cut/Tables</span>
-            <span class="phase-chip">P8 Schemas</span>
-            <span class="phase-chip">P9 LLM/VLM</span>
-            <span class="phase-chip">P10 Grounding</span>
-            <span class="phase-chip">P11 Validation/HITL</span>
-            <span class="phase-chip">P12 Hybrid RAG</span>
-            <span class="phase-chip">P13 Eval/Observability</span>
-          </div>
+        <div style="flex: 1; min-width: 220px;">
+          <label class="muted">Tenant ID</label>
+          <input id="tenant-id" value="default-tenant" />
         </div>
-
-        <!-- Sample Document Tabs & Upload -->
-        <div class="sample-toolbar">
-          <div class="tab-strip" role="tablist" aria-label="Sample Documents">
-            <button type="button" class="tab-btn active" data-sample="invoice" role="tab" aria-selected="true">Invoice</button>
-            <button type="button" class="tab-btn" data-sample="receipt" role="tab" aria-selected="false">Receipt</button>
-            <button type="button" class="tab-btn" data-sample="medical_bill" role="tab" aria-selected="false">Medical Bill</button>
-            <button type="button" class="tab-btn" data-sample="financial_report" role="tab" aria-selected="false">Financial Report</button>
-            <button type="button" class="tab-btn" data-sample="table" role="tab" aria-selected="false">Table</button>
-          </div>
-          <div class="topbar-actions">
-            <button type="button" id="btn-load-sample" class="btn btn-secondary btn-sm">Load Sample Invoice</button>
-            <label class="btn btn-secondary btn-sm" for="file-upload-input">
-              Upload your own
-              <input id="file-upload-input" type="file" accept=".json,.txt" hidden />
-            </label>
-          </div>
+      </div>
+      <label class="muted">Page 1 Tokens (JSON array with text + normalized [x0, y0, x1, y1] bbox)</label>
+      <textarea id="tokens-input"></textarea>
+      <div class="row">
+        <button id="btn-load-sample" class="secondary">Load Sample Invoice</button>
+        <button id="btn-run-pipeline">Run Full 13-Phase Pipeline</button>
+      </div>
+      <div class="row" style="align-items: flex-start;">
+        <div style="flex: 1.3; min-width: 300px;">
+          <div class="muted" style="margin-bottom: 0.35rem;">Pipeline Output &amp; Grounded Extraction</div>
+          <pre id="pipeline-output">Click "Run Full 13-Phase Pipeline" to execute.</pre>
         </div>
-
-        <!-- Three-Pane Workspace -->
-        <div class="three-pane">
-          <!-- LEFT PANE: Document Controls & Tokens JSON -->
-          <div class="pane">
-            <div class="pane-head">
-              <span class="pane-label">Input Controls</span>
-              <span class="mono-tag">Tokens + BBox</span>
-            </div>
-            <div class="field-grid">
-              <div class="input-group">
-                <label class="input-label" for="doc-id">document_id</label>
-                <input id="doc-id" type="text" value="demo-invoice-001" />
-              </div>
-              <div class="input-group">
-                <label class="input-label" for="tenant-id">tenant_id</label>
-                <input id="tenant-id" type="text" value="default-tenant" />
-              </div>
-            </div>
-            <div class="code-editor-wrap">
-              <label class="input-label" for="tokens-input" style="margin-bottom: 0.25rem;">tokens_json ([x0, y0, x1, y1])</label>
-              <textarea id="tokens-input" class="mono-editor" spellcheck="false"></textarea>
-            </div>
-          </div>
-
-          <!-- CENTRE PANE: Document Visual Canvas + Scanline -->
-          <div class="pane pane-document">
-            <div class="pane-head">
-              <span class="pane-label">Document Visual &amp; Grounding</span>
-              <span class="mono-tag sky" id="canvas-hint">Click any box</span>
-            </div>
-            <div class="canvas-stage">
-              <canvas id="bbox-canvas" width="440" height="540"></canvas>
-              <div class="scanline" id="scanline" aria-hidden="true"></div>
-            </div>
-          </div>
-
-          <!-- RIGHT PANE: Extracted Output (Fields / JSON) -->
-          <div class="pane">
-            <div class="pane-head">
-              <span class="pane-label">Extracted Output</span>
-              <div class="view-toggle" role="group" aria-label="Output View Mode">
-                <button type="button" id="toggle-fields" class="active">Fields</button>
-                <button type="button" id="toggle-json">JSON</button>
-              </div>
-            </div>
-            <div class="output-scroll" id="output-container">
-              <div id="fields-view" class="fields-list">
-                <div class="review-empty">
-                  <strong>No extraction run yet</strong>
-                  <span>Run the 13-phase pipeline to inspect grounded fields.</span>
-                </div>
-              </div>
-              <pre id="pipeline-output" class="json-pre" hidden>Click "Run Full 13-Phase Pipeline" to execute.</pre>
-            </div>
-          </div>
+        <div style="flex: 0.8; min-width: 260px;">
+          <div class="muted" style="margin-bottom: 0.35rem;">Visual Bounding-Box Grounding Preview</div>
+          <canvas id="bbox-canvas" width="420" height="520"></canvas>
         </div>
       </div>
     </section>
 
-    <!-- SECTION 2: Two-Column Row (RAG Q&A + HITL Review Queue) -->
-    <section class="two-col" aria-label="RAG and Human Review">
-      <!-- LEFT: Multimodal Hybrid RAG Q&A -->
-      <div class="panel">
-        <div class="panel-header">
-          <div class="panel-title-group">
-            <h2 class="panel-title">Multimodal Hybrid RAG Q&amp;A</h2>
-            <span class="mono-tag">Dense + BM25 + RRF</span>
-          </div>
-        </div>
-        <div class="rag-form">
-          <input id="rag-query" type="text" placeholder="Ask about any line item, vendor, or total..." value="What is the Enterprise Support cost?" />
-          <button type="button" id="btn-rag-query" class="btn btn-primary btn-sm">Ask RAG</button>
-        </div>
-        <div class="rag-answer-box" id="rag-output">
-          <span>Index a document above, then ask questions to see grounded answers with clickable bounding-box citations.</span>
-        </div>
-      </div>
-
-      <!-- RIGHT: Human-in-the-Loop Review Queue -->
-      <div class="panel">
-        <div class="panel-header">
-          <div class="panel-title-group">
-            <h2 class="panel-title">Human-in-the-Loop Review Queue</h2>
-            <span class="mono-tag" id="review-count-tag">0 pending</span>
-          </div>
-          <button type="button" id="btn-refresh-reviews" class="btn btn-secondary btn-sm">Refresh</button>
-        </div>
-        <div id="reviews-list" class="review-list">
-          <div class="review-empty">
-            <strong>All caught up</strong>
-            <span>No flagged or ungrounded fields require human verification.</span>
-          </div>
-        </div>
-      </div>
+    <!-- Multimodal RAG Q&A -->
+    <section class="card">
+      <h2>
+        <span>2. Multimodal Hybrid RAG Q&amp;A</span>
+        <span class="pill">Dense + BM25 + RRF</span>
+      </h2>
+      <input id="rag-query" placeholder="Ask about any invoice item, total, or table row..." value="What is the Enterprise Support cost?" />
+      <button id="btn-rag-query">Ask RAG Engine</button>
+      <pre id="rag-output">Index a document above, then ask questions with visual citations.</pre>
     </section>
 
-    <!-- SECTION 3: Live Observability -->
-    <section class="panel" aria-labelledby="obs-heading">
-      <div class="panel-header">
-        <div class="panel-title-group">
-          <h2 id="obs-heading" class="panel-title">Live Observability &amp; Stage Latency</h2>
-          <span class="mono-tag">Avg · p95 ms</span>
-        </div>
-        <button type="button" id="btn-refresh-metrics" class="btn btn-secondary btn-sm">Refresh Metrics</button>
-      </div>
-      <div id="latency-bars" class="latency-bars">
-        <div class="review-empty">
-          <strong>No stage telemetry recorded yet</strong>
-          <span>Run the pipeline to populate per-stage latency bars.</span>
-        </div>
-      </div>
-      <details class="raw-json-toggle">
-        <summary>Raw JSON telemetry (counters &amp; latencies)</summary>
-        <pre id="metrics-output" class="json-pre" style="margin-top: 0.5rem;">Loading metrics...</pre>
-      </details>
+    <!-- Human-in-the-Loop Review Queue -->
+    <section class="card">
+      <h2>
+        <span>3. Human-in-the-Loop Review Queue</span>
+        <button id="btn-refresh-reviews" class="secondary">Refresh</button>
+      </h2>
+      <div id="reviews-list" class="muted">No pending review tasks.</div>
+    </section>
+
+    <!-- Observability Metrics -->
+    <section class="card full-width">
+      <h2>
+        <span>4. Live Observability &amp; Stage Latency Metrics</span>
+        <button id="btn-refresh-metrics" class="secondary">Refresh Metrics</button>
+      </h2>
+      <pre id="metrics-output">Loading metrics...</pre>
     </section>
   </main>
 
