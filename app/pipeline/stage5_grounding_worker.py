@@ -43,12 +43,13 @@ class Stage5GroundingWorker:
         extracted_data: Dict[str, Any],
         pages_tokens: Dict[int, List[dict]],
         tables: Optional[List[StructuredTable]] = None,
+        tenant_id: str = "default-tenant",
     ) -> Stage5GroundingResult:
         """Ground extracted fields, audit hallucinations, and persist field provenance."""
-        logger.info(f"Running Stage 5 Grounding Worker for document '{document_id}'")
+        logger.info(f"Running Stage 5 Grounding Worker for document '{document_id}' (tenant={tenant_id})")
         matches = self.grounder.ground_payload(extracted_data, pages_tokens, tables=tables)
         audit_report = self.guard.audit(document_id, matches)
-        self.repo.save_provenance_matches(document_id, matches)
+        self.repo.save_provenance_matches(document_id, matches, tenant_id=tenant_id)
 
         return Stage5GroundingResult(
             document_id=document_id,

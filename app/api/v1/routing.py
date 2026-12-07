@@ -1,10 +1,9 @@
 """Routing Telemetry and Cost Analysis API Endpoints."""
 
-from typing import Optional
+from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.session import get_db_session
+from app.core.security import get_current_tenant
 from app.repositories.routing_repo import RoutingRepository
 from app.routing.telemetry import DocumentRoutingReport
 
@@ -18,11 +17,11 @@ router = APIRouter(prefix="/api/v1/documents", tags=["Routing Telemetry"])
 )
 async def get_document_routing_telemetry(
     document_id: str,
-    session: Optional[AsyncSession] = Depends(get_db_session),
+    tenant_id: Annotated[str, Depends(get_current_tenant)],
 ) -> DocumentRoutingReport:
     """Retrieve triage route assignments, latency statistics, and dollar savings for a processed document."""
     repo = RoutingRepository()
-    report = repo.get_report(document_id)
+    report = repo.get_report(document_id, tenant_id=tenant_id)
 
     if not report:
         raise HTTPException(

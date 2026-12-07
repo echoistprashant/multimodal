@@ -16,6 +16,7 @@ class ReviewTaskItem(BaseModel):
 
     task_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     document_id: str
+    tenant_id: str = "default-tenant"
     field_id: str
     field_path: str
     original_value: object
@@ -49,6 +50,7 @@ def generate_review_tasks(
             tasks.append(
                 ReviewTaskItem(
                     document_id=verdict.document_id,
+                    tenant_id=field.tenant_id,
                     field_id=field.field_id,
                     field_path=field.field_path,
                     original_value=field.value,

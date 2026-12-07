@@ -24,9 +24,12 @@ class ReviewQueueRepository:
         self,
         status: Optional[str] = "pending",
         document_id: Optional[str] = None,
+        tenant_id: Optional[str] = None,
     ) -> List[ReviewTaskItem]:
-        """List review tasks filtered by status and/or document_id, sorted by priority."""
+        """List review tasks filtered by status, document_id, and tenant_id, sorted by priority."""
         items = list(_REVIEW_TASKS_STORE.values())
+        if tenant_id is not None:
+            items = [t for t in items if t.tenant_id == tenant_id]
         if status:
             items = [t for t in items if t.status == status]
         if document_id:
@@ -34,9 +37,12 @@ class ReviewQueueRepository:
         items.sort(key=lambda t: (t.priority, t.created_at))
         return items
 
-    def get_task(self, task_id: str) -> Optional[ReviewTaskItem]:
-        """Fetch a single review task by ID."""
-        return _REVIEW_TASKS_STORE.get(task_id)
+    def get_task(self, task_id: str, tenant_id: Optional[str] = None) -> Optional[ReviewTaskItem]:
+        """Fetch a single review task by ID, enforcing tenant scope if provided."""
+        task = _REVIEW_TASKS_STORE.get(task_id)
+        if task and tenant_id is not None and task.tenant_id != tenant_id:
+            return None
+        return task
 
     def resolve_task(
         self,
@@ -45,9 +51,10 @@ class ReviewQueueRepository:
         reviewer: str = "human_reviewer",
         notes: Optional[str] = None,
         dismiss: bool = False,
+        tenant_id: Optional[str] = None,
     ) -> Optional[ReviewTaskItem]:
         """Resolve or dismiss a review task with a human-verified value."""
-        task = _REVIEW_TASKS_STORE.get(task_id)
+        task = self.get_task(task_id, tenant_id=tenant_id)
         if not task:
             return None
 

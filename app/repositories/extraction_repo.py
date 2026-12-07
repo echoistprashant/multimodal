@@ -16,6 +16,7 @@ class StoredFieldRecord(BaseModel):
 
     field_id: str
     document_id: str
+    tenant_id: str = "default-tenant"
     field_path: str
     value: object
     confidence: float
@@ -38,8 +39,9 @@ class ExtractionRepository:
         self,
         document_id: str,
         matches: List[ProvenanceMatch],
+        tenant_id: str = "default-tenant",
     ) -> List[StoredFieldRecord]:
-        """Persist provenance matches for a document."""
+        """Persist provenance matches for a document scoped by tenant_id."""
         records: List[StoredFieldRecord] = []
         for idx, m in enumerate(matches):
             span = m.best_span
@@ -47,6 +49,7 @@ class ExtractionRepository:
                 StoredFieldRecord(
                     field_id=f"{document_id}::field_{idx}",
                     document_id=document_id,
+                    tenant_id=tenant_id,
                     field_path=m.field_path,
                     value=m.extracted_value,
                     confidence=m.confidence,
@@ -57,12 +60,15 @@ class ExtractionRepository:
                 )
             )
         _EXTRACTED_FIELDS_CACHE[document_id] = records
-        logger.info(f"Stored {len(records)} grounded field records for document {document_id}")
+        logger.info(f"Stored {len(records)} grounded field records for document {document_id} (tenant={tenant_id})")
         return records
 
-    def get_fields(self, document_id: str) -> List[StoredFieldRecord]:
-        """Retrieve all stored field records for a document."""
-        return list(_EXTRACTED_FIELDS_CACHE.get(document_id, []))
+    def get_fields(self, document_id: str, tenant_id: Optional[str] = None) -> List[StoredFieldRecord]:
+        """Retrieve stored field records for a document, enforcing tenant isolation when provided."""
+        records = _EXTRACTED_FIELDS_CACHE.get(document_id, [])
+        if tenant_id is not None:
+            return [r for r in records if r.tenant_id == tenant_id]
+        return list(records)
 
     def update_fields(self, document_id: str, records: List[StoredFieldRecord]) -> None:
         """Overwrite stored field records (e.g. after validation or human review)."""

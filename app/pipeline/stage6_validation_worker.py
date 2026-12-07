@@ -54,9 +54,10 @@ class Stage6ValidationWorker:
         hallucination_report: HallucinationReport,
         ocr_confidence: float = 0.95,
         model_confidence: float = 0.92,
+        tenant_id: str = "default-tenant",
     ) -> Stage6ValidationResult:
         """Validate extracted data, compute confidence, and route to STP or review queue."""
-        logger.info(f"Running Stage 6 Validation & STP Worker for document '{document_id}'")
+        logger.info(f"Running Stage 6 Validation & STP Worker for document '{document_id}' (tenant={tenant_id})")
 
         validation = self.rule_engine.validate(extracted_data)
         confidence = compute_composite_confidence(
@@ -72,7 +73,7 @@ class Stage6ValidationWorker:
             hallucination_report=hallucination_report,
         )
 
-        stored_fields = self.extraction_repo.get_fields(document_id)
+        stored_fields = self.extraction_repo.get_fields(document_id, tenant_id=tenant_id)
         review_tasks = generate_review_tasks(verdict, stored_fields)
         if review_tasks:
             self.review_repo.enqueue_tasks(review_tasks)

@@ -1,9 +1,10 @@
 """Master End-to-End Pipeline Trigger API Endpoint."""
 
-from typing import List, Optional
-from fastapi import APIRouter
+from typing import Annotated, List, Optional
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core.security import get_current_tenant
 from app.pipeline.master_orchestrator import MasterPipelineOrchestrator
 from app.pipeline.orchestrator_schema import (
     FullPipelineResult,
@@ -31,11 +32,19 @@ class ProcessDocumentRequest(BaseModel):
 async def process_document_pipeline(
     document_id: str,
     body: ProcessDocumentRequest,
+    tenant_id: Annotated[str, Depends(get_current_tenant)],
 ) -> FullPipelineResult:
-    """Run the complete multimodal document intelligence pipeline on provided page tokens."""
+    """Run the complete multimodal document intelligence pipeline scoped by tenant."""
+    base_cfg = body.config or PipelineExecutionConfig()
+    effective_tenant = tenant_id if tenant_id != "default-tenant" else base_cfg.tenant_id
+    scoped_cfg = PipelineExecutionConfig(
+        tenant_id=effective_tenant,
+        forced_doc_type=base_cfg.forced_doc_type,
+        enable_rag_indexing=base_cfg.enable_rag_indexing,
+    )
     orchestrator = MasterPipelineOrchestrator()
     return await orchestrator.run(
         document_id=document_id,
         pages=body.pages,
-        config=body.config,
+        config=scoped_cfg,
     )
