@@ -4,14 +4,17 @@ Coordinates PDF rasterization, page image storage, and native digital text parsi
 Determines whether each page proceeds to native processing or requires OCR fallback.
 """
 
+import io
 import uuid
+from PIL import Image
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.models.block import Block
 from app.parser.native import NativePDFParser
 from app.pipeline.page_manager import PageManager
-from app.pipeline.render import PDFRasterizer
+from app.pipeline.render import PDFRasterizer, RenderedPage
 from app.repositories.document_repo import DocumentRepository
 from app.storage.base import StorageProvider
 
@@ -45,10 +48,33 @@ class Stage1Worker:
             raise ValueError(f"Document {document_id} not found")
 
         # 1. Fetch raw document bytes from storage
-        pdf_bytes = await self.storage.get_object(doc.storage_key)
+        raw_bytes = await self.storage.get_object(doc.storage_key)
+        settings = get_settings()
 
-        # 2. Rasterize pages
-        rendered_pages = self.rasterizer.render_all_pages(pdf_bytes)
+        # 2. Rasterize PDF pages or wrap single image upload
+        is_pdf = doc.mime_type == "application/pdf"
+        if is_pdf:
+            rendered_pages = self.rasterizer.render_all_pages(raw_bytes)
+        else:
+            with Image.open(io.BytesIO(raw_bytes)) as img:
+                rgb = img.convert("RGB")
+                buf = io.BytesIO()
+                rgb.save(buf, format="PNG")
+                rendered_pages = [
+                    RenderedPage(
+                        page_no=1,
+                        width_px=rgb.width,
+                        height_px=rgb.height,
+                        dpi=self.rasterizer.dpi,
+                        image_bytes=buf.getvalue(),
+                    )
+                ]
+
+        if len(rendered_pages) > settings.MAX_PAGES_PER_DOCUMENT:
+            raise ValueError(
+                f"Document exceeds maximum allowed page limit ({len(rendered_pages)} > {settings.MAX_PAGES_PER_DOCUMENT})"
+            )
+
         page_count = len(rendered_pages)
 
         # 3. Process each page: store image and extract native text if present
@@ -59,9 +85,9 @@ class Stage1Worker:
                 page=rp,
             )
 
-            # Attempt native digital text extraction
-            parse_result = self.native_parser.parse_page(pdf_bytes, rp.page_no)
-            if parse_result.has_text_layer and parse_result.tokens:
+            # Attempt native digital text extraction (PDFs only)
+            parse_result = self.native_parser.parse_page(raw_bytes, rp.page_no) if is_pdf else None
+            if parse_result and parse_result.has_text_layer and parse_result.tokens:
                 page_entity.route = "native"
                 # Save initial text blocks
                 for idx, token in enumerate(parse_result.tokens):

@@ -1,7 +1,8 @@
 """Thread-Safe Lightweight Observability Metrics Collector."""
 
+from collections import deque
 import threading
-from typing import Any, Dict, List
+from typing import Any, Deque, Dict
 
 
 class MetricsCollector:
@@ -10,10 +11,11 @@ class MetricsCollector:
     _instance: "MetricsCollector | None" = None
     _singleton_lock = threading.Lock()
 
-    def __init__(self) -> None:
+    def __init__(self, max_samples_per_stage: int = 1000) -> None:
         self._lock = threading.RLock()
+        self._max_samples = max_samples_per_stage
         self._counters: Dict[str, int] = {}
-        self._timings_ms: Dict[str, List[float]] = {}
+        self._timings_ms: Dict[str, Deque[float]] = {}
 
     @classmethod
     def get_instance(cls) -> "MetricsCollector":
@@ -28,7 +30,9 @@ class MetricsCollector:
 
     def record_latency(self, stage_name: str, latency_ms: float) -> None:
         with self._lock:
-            self._timings_ms.setdefault(stage_name, []).append(round(latency_ms, 2))
+            if stage_name not in self._timings_ms:
+                self._timings_ms[stage_name] = deque(maxlen=self._max_samples)
+            self._timings_ms[stage_name].append(round(latency_ms, 2))
 
     def snapshot(self) -> Dict[str, Any]:
         """Return JSON-serializable snapshot of all counters and latency percentiles."""

@@ -54,20 +54,23 @@ class MasterPipelineOrchestrator:
             for p in pages:
                 page_txt = p.raw_text or " ".join(str(t.get("text", "")) for t in p.tokens)
                 text_health = analyze_text_layer_health(page_txt, token_count=len(p.tokens))
+                # Estimate visual complexity from token density when raw image is not supplied
+                token_density = min(len(p.tokens) / 80.0, 1.0)
+                has_sparse_or_no_text = not text_health.has_text_layer or text_health.is_garbled
                 visual = VisualComplexityScore(
-                    edge_density=0.02,
-                    gradient_energy=1.5,
-                    has_complex_graphics=False,
+                    edge_density=round(0.02 + 0.10 * token_density, 4),
+                    gradient_energy=round(1.5 + 15.0 * token_density, 4),
+                    has_complex_graphics=has_sparse_or_no_text and len(p.tokens) == 0,
                     graphics_regions=[],
-                    complexity_score=0.10,
-                    recommended_mode="native",
+                    complexity_score=round(0.10 + (0.65 if has_sparse_or_no_text else 0.15 * token_density), 4),
+                    recommended_mode="vlm" if (has_sparse_or_no_text and len(p.tokens) == 0) else ("ocr" if has_sparse_or_no_text else "native"),
                 )
                 decision = self.triage_router.route_page(text_health, visual)
                 telemetry.record_decision(p.page_no, decision)
                 page_routes[p.page_no] = decision.route
 
             routing_report = telemetry.generate_report()
-            self.routing_repo.save_report(routing_report)
+            self.routing_repo.save_report(routing_report, tenant_id=cfg.tenant_id)
 
         # 2. Layout & Table Extraction (Stage 3)
         layout_results: List[Stage3LayoutResult] = []
@@ -103,6 +106,7 @@ class MasterPipelineOrchestrator:
                 extracted_data=ext_res.extracted_data,
                 pages_tokens=pages_tokens,
                 tables=all_tables,
+                tenant_id=cfg.tenant_id,
             )
 
         # 5. Deterministic Validation & STP Gateway (Stage 6)
@@ -112,6 +116,7 @@ class MasterPipelineOrchestrator:
                 extracted_data=ext_res.extracted_data,
                 provenance_matches=grd_res.matches,
                 hallucination_report=grd_res.audit_report,
+                tenant_id=cfg.tenant_id,
             )
 
         # 6. Multimodal RAG Indexing (Stage 7)

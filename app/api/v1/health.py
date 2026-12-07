@@ -4,6 +4,7 @@ Provides endpoints for container orchestrators (Kubernetes / ECS / Docker Compos
 to check application liveness and subsystem readiness.
 """
 
+from pathlib import Path
 from typing import Any
 from fastapi import APIRouter, status
 from pydantic import BaseModel, Field
@@ -47,14 +48,22 @@ async def health_check() -> HealthResponse:
     summary="Readiness Probe",
 )
 async def readiness_check() -> ReadyResponse:
-    """Returns 200 if database and storage subsystems are ready to accept traffic."""
+    """Verify local storage accessibility and active configuration before accepting traffic."""
     settings = get_settings()
+    storage_ok = True
+    if settings.STORAGE_BACKEND == "local":
+        storage_path = Path(settings.LOCAL_STORAGE_DIR)
+        storage_path.mkdir(parents=True, exist_ok=True)
+        storage_ok = storage_path.exists() and storage_path.is_dir()
+
     checks: dict[str, Any] = {
-        "storage": "ok",
+        "storage": "ok" if storage_ok else "unavailable",
         "ocr_engine": settings.OCR_ENGINE,
+        "vlm_provider": settings.VLM_PROVIDER,
         "database": "configured",
     }
-    return ReadyResponse(status="ready", checks=checks)
+    overall = "ready" if storage_ok else "degraded"
+    return ReadyResponse(status=overall, checks=checks)
 
 
 @router.get(

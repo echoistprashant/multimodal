@@ -27,6 +27,19 @@ class InMemoryTaskQueue(TaskQueue):
         """Retrieve job state from local memory store."""
         return self._jobs.get(job_id)
 
+    async def pop_queued(self) -> PipelineJob | None:
+        """Dequeue the next queued job for worker processing."""
+        for job in self._jobs.values():
+            if job.status == "queued":
+                job.status = "processing"
+                return job
+        return None
+
+    async def update_status(self, job_id: str, status: str) -> None:
+        """Update job execution status."""
+        if job_id in self._jobs:
+            self._jobs[job_id].status = status
+
 
 _global_queue = InMemoryTaskQueue()
 
