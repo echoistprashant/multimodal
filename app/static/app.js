@@ -10,17 +10,6 @@ const SAMPLE_TOKENS = [
 
 document.getElementById("tokens-input").value = JSON.stringify(SAMPLE_TOKENS, null, 2);
 
-async function checkSystemInfo() {
-  try {
-    const res = await fetch("/api/v1/system/info");
-    const data = await res.json();
-    document.getElementById("system-status").textContent =
-      `Online • Phases 1-${data.completed_phases} (${data.env})`;
-  } catch {
-    document.getElementById("system-status").textContent = "API Offline";
-  }
-}
-
 function drawBoundingBoxes(tokens, groundedFields = []) {
   const canvas = document.getElementById("bbox-canvas");
   const ctx = canvas.getContext("2d");
@@ -143,7 +132,6 @@ async function refreshMetrics() {
 document.getElementById("btn-refresh-reviews").addEventListener("click", refreshReviews);
 document.getElementById("btn-refresh-metrics").addEventListener("click", refreshMetrics);
 
-checkSystemInfo();
 drawBoundingBoxes(SAMPLE_TOKENS);
 refreshReviews();
 refreshMetrics();
